@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Evidence Dashboard</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v={{ time.time() }}">
+<style>
+    body {
+        background-color: #f4f6f9;
+    }
+    .badge-tampered {
+        background-color: #dc3545 !important;
+        color: white;
+    }
+    tr.tampered {
+        background-color: #f8d7da !important;
+    }
+    .sidebar {
+        width: 250px;
+        background: linear-gradient(135deg, #0d6efd, #002b7a);
+    }
+    .sidebar .nav-link {
+        border-radius: 8px;
+        transition: all 0.3s ease;
+    }
+    .sidebar .nav-link:hover {
+        background-color: rgba(255,255,255,0.15);
+    }
+    .sidebar .nav-link.active {
+        background-color: rgba(255,255,255,0.25);
+    }
+    .glass-card {
+        border-radius: 15px;
+        box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+    }
+</style>
+</head>
+<body>
+<div class="d-flex">
+    <!-- Sidebar -->
+    <div class="sidebar text-white p-3 vh-100">
+        <h4 class="text-center mb-4"><i class="bi bi-shield-lock"></i> Evidence System</h4>
+        <ul class="nav flex-column">
+            <li class="nav-item mb-3">
+                <a class="nav-link text-white active" href="{{ url_for('home') }}"><i class="bi bi-speedometer2 me-2"></i> Dashboard</a>
+            </li>
+            <li class="nav-item mb-3">
+                <a class="nav-link text-white" href="{{ url_for('upload') }}"><i class="bi bi-upload me-2"></i> Upload Evidence</a>
+            </li>
+            <li class="nav-item mb-3">
+                <a class="nav-link text-white" href="{{ url_for('chain_of_custody') }}"><i class="bi bi-file-earmark-text me-2"></i> Chain of Custody</a>
+            </li>
+
+            {% if session.get('role') == 'admin' %}
+            <li class="nav-item mb-3">
+                <a class="nav-link text-white" href="{{ url_for('blockchain_page') }}"><i class="bi bi-link-45deg me-2"></i> Blockchain History</a>
+            </li>
+            {% endif %}
+        </ul>
+
+        <div class="mt-auto text-center">
+            <hr class="text-white">
+            <a href="{{ url_for('logout') }}" class="btn btn-sm btn-outline-light w-100">
+                <i class="bi bi-box-arrow-right"></i> Logout
+            </a>
+            <p class="mt-2 mb-0 small">Role: <strong>{{ session.get('role')|capitalize }}</strong></p>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="content flex-grow-1 p-4">
+        <div class="container-fluid">
+            <!-- Stats -->
+            <div class="row g-4 mb-4">
+                <div class="col-md-4">
+                    <div class="card glass-card text-center text-white bg-primary">
+                        <div class="card-body">
+                            <i class="bi bi-collection-fill display-5"></i>
+                            <h5 class="mt-2">Total Evidence</h5>
+                            <h3>{{ total_evidence }}</h3>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card glass-card text-center text-white bg-success">
+                        <div class="card-body">
+                            <i class="bi bi-check-circle-fill display-5"></i>
+                            <h5 class="mt-2">Verified</h5>
+                            <h3>{{ verified_count }}</h3>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card glass-card text-center text-white bg-warning">
+                        <div class="card-body">
+                            <i class="bi bi-hourglass-split display-5"></i>
+                            <h5 class="mt-2">Pending</h5>
+                            <h3>{{ pending_count }}</h3>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Evidence Records Table -->
+            <div class="card shadow-sm border-0 mt-4">
+                <div class="card-body">
+                    <h5 class="mb-3"><i class="bi bi-folder-check"></i> Evidence Records</h5>
+                    <div class="table-responsive">
+                        <table class="table align-middle table-hover">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Filename</th>
+                                    <th>Hash</th>
+                                    <th>Uploaded By</th>
+                                    <th>Upload Time</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for e in evidences %}
+                                <tr class="{% if 'Tampered' in e.chain_of_custody %}tampered{% endif %}">
+                                    <td>{{ e.id }}</td>
+                                    <td>{{ e.filename }}</td>
+                                    <td style="word-break: break-all;">{{ e.hash_value }}</td>
+                                    <td>{{ e.uploaded_by }}</td>
+                                    <td>{{ e.upload_time }}</td>
+                                    <td>
+                                        {% if e.verified %}
+                                            <span class="badge bg-success">Verified</span>
+                                        {% elif 'Tampered' in e.chain_of_custody %}
+                                            <span class="badge badge-tampered">Tampered</span>
+                                        {% else %}
+                                            <span class="badge bg-warning text-dark">Pending</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <div class="btn-group" role="group">
+                                            <form action="{{ url_for('verify_evidence', evidence_id=e.id) }}" method="POST" class="d-inline">
+                                                <button type="submit" class="btn btn-sm btn-outline-success" title="Verify Evidence">
+                                                    <i class="bi bi-check2-circle"></i>
+                                                </button>
+                                            </form>
+                                            <a href="{{ url_for('evidence_file', filename=e.filename) }}" target="_blank"
+                                               class="btn btn-sm btn-outline-primary" title="View File">
+                                                <i class="bi bi-eye"></i>
+                                            </a>
+                                            <button class="btn btn-sm btn-outline-info" type="button" data-bs-toggle="collapse"
+                                                    data-bs-target="#block{{ e.id }}" title="View Blockchain Record">
+                                                <i class="bi bi-link-45deg"></i>
+                                            </button>
+                                            <form action="{{ url_for('delete_evidence', evidence_id=e.id) }}" method="POST"
+                                                  class="d-inline" onsubmit="return confirm('Are you sure you want to delete this evidence?');">
+                                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete Evidence">
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td colspan="8">
+                                        <div class="collapse" id="block{{ e.id }}">
+                                            {% for block in blockchain %}
+                                                {% if block.evidence_filename == e.filename %}
+                                                    <div class="p-3 bg-light rounded">
+                                                        <p><b>Block Index:</b> {{ block.index }}</p>
+                                                        <p><b>Block Hash:</b> {{ block.hash }}</p>
+                                                        <p><b>Previous Hash:</b> {{ block.previous_hash }}</p>
+                                                        <p><b>Timestamp:</b> {{ block.timestamp }}</p>
+                                                    </div>
+                                                {% endif %}
+                                            {% endfor %}
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
